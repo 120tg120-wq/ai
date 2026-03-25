@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سمسم AI 🧠</title>
+    <style>
+        :root { 
+            --bg: #0f172a; --side: #1e293b; --msg-user: #3b82f6; 
+            --msg-ai: #334155; --text: #f1f5f9; --accent: #10b981; --border: #475569;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; height: 100vh; overflow: hidden; transition: 0.3s; }
+        
+        /* القائمة الجانبية */
+        #sidebar { width: 280px; background: var(--side); display: flex; flex-direction: column; position: fixed; right: -280px; top: 0; bottom: 0; transition: 0.3s; z-index: 2000; border-left: 1px solid var(--border); }
+        #sidebar.open { right: 0; }
+        #overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1500; }
+        
+        .sidebar-header { padding: 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .close-btn { background: #ef4444; border: none; color: white; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-weight: bold; }
+        
+        .nav-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; color: white; cursor: pointer; font-weight: bold; margin-bottom: 10px; transition: 0.2s; }
+        .new-chat-btn { background: var(--accent); margin-top: 15px; }
+        .settings-trigger { background: #64748b; }
+
+        #history-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .history-item { padding: 12px; margin-bottom: 8px; background: #1e293b; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 0.9em; }
+        .history-item.active { border-right: 4px solid var(--msg-user); background: #334155; }
+        .del-chat { color: #ef4444; font-size: 14px; padding: 5px; }
+
+        /* النوافذ */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 3000; justify-content: center; align-items: center; padding: 20px; }
+        .modal.open { display: flex; }
+        .modal-content { background: var(--side); width: 100%; max-width: 400px; padding: 25px; border-radius: 15px; position: relative; border: 1px solid var(--border); }
+        
+        .field { margin-bottom: 15px; }
+        .field label { display: block; margin-bottom: 5px; font-size: 0.8em; color: #94a3b8; }
+        .field input, .field textarea { width: 100%; padding: 10px; background: #0f172a; border: 1px solid var(--border); color: white; border-radius: 8px; box-sizing: border-box; outline: none; }
+        .field input[type="color"] { height: 40px; padding: 2px; cursor: pointer; }
+
+        /* الشات */
+        #main-chat { flex: 1; display: flex; flex-direction: column; width: 100%; }
+        #top-bar { padding: 15px 20px; background: var(--side); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+        #messages { flex: 1; overflow-y: auto; padding: 25px; display: flex; flex-direction: column; gap: 15px; }
+        .message { padding: 12px 16px; border-radius: 15px; max-width: 80%; line-height: 1.5; word-wrap: break-word; }
+        .user { background: var(--msg-user); align-self: flex-end; border-bottom-right-radius: 2px; }
+        .ai { background: var(--msg-ai); align-self: flex-start; border-bottom-left-radius: 2px; }
+
+        .input-area { padding: 15px; background: var(--side); display: flex; gap: 10px; border-top: 1px solid #334155; }
+        input#userInput { flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: #0f172a; color: white; outline: none; }
+        #sendBtn { background: var(--msg-user); color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="overlay" onclick="toggleSidebar()"></div>
+
+<div id="settings-modal" class="modal">
+    <div class="modal-content">
+        <button style="position:absolute; left:15px; top:15px; background:none; border:none; color:white; cursor:pointer" onclick="closeModal('settings-modal')">✖</button>
+        <h3>إعدادات سمسم ⚙️</h3>
+        <div class="field"><label>اسمك:</label><input type="text" id="userName"></div>
+        <div class="field"><label>اسم الذكاء:</label><input type="text" id="aiName"></div>
+        <div style="display:flex; gap:10px">
+            <div class="field" style="flex:1"><label>لون الخلفية:</label><input type="color" id="colorBg"></div>
+            <div class="field" style="flex:1"><label>لون رسائلك:</label><input type="color" id="colorUserMsg"></div>
+        </div>
+        <div class="field"><label>تخصيص عقل الذكاء:</label><textarea id="aiBrainUpdate" rows="4"></textarea></div>
+        <button class="nav-btn" style="background:var(--accent)" onclick="saveSettings()">حفظ التعديلات ✅</button>
+    </div>
+</div>
+
+<div id="sidebar">
+    <div class="sidebar-header">
+        <strong style="color:var(--accent)">القائمة 📋</strong>
+        <button class="close-btn" onclick="toggleSidebar()">✕</button>
+    </div>
+    <div style="padding: 0 15px;">
+        <button class="nav-btn new-chat-btn" onclick="createNewChat()">+ محادثة جديدة ✨</button>
+        <button class="nav-btn settings-trigger" onclick="openModal('settings-modal')">⚙️ الإعدادات</button>
+    </div>
+    <div id="history-list"></div>
+</div>
+
+<div id="main-chat">
+    <div id="top-bar">
+        <button onclick="toggleSidebar()" style="background:#334155; border:none; color:white; padding:8px 12px; border-radius:8px; cursor:pointer">☰</button>
+        <strong id="chat-display-name">سمسم 🤖</strong>
+        <div style="width:30px"></div>
+    </div>
+    <div id="messages"></div>
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="اسأل سمسم..." onkeypress="if(event.key === 'Enter') sendMessage()">
+        <button id="sendBtn" onclick="sendMessage()">إرسال</button>
+    </div>
+</div>
+
+<script>
+    const API_KEY = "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";
+    const API_URL = "https://api.groq.com/openai/v1/chat/completions";
+
+    let settings = JSON.parse(localStorage.getItem('sm_v19')) || {
+        userName: "", aiName: "سمسم", colorBg: "#0f172a", colorUserMsg: "#3b82f6", aiBrainUpdate: ""
+    };
+    let chats = JSON.parse(localStorage.getItem('sm_chats_v19')) || [];
+    let currentChatId = null;
+
+    function toggleSidebar() {
+        const isOpen = document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('overlay').style.display = isOpen ? 'block' : 'none';
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function applySettings() {
+        document.getElementById('chat-display-name').innerText = settings.aiName;
+        document.documentElement.style.setProperty('--bg', settings.colorBg);
+        document.documentElement.style.setProperty('--msg-user', settings.colorUserMsg);
+    }
+
+    function saveSettings() {
+        settings.userName = document.getElementById('userName').value;
+        settings.aiName = document.getElementById('aiName').value;
+        settings.colorBg = document.getElementById('colorBg').value;
+        settings.colorUserMsg = document.getElementById('colorUserMsg').value;
+        settings.aiBrainUpdate = document.getElementById('aiBrainUpdate').value;
+        localStorage.setItem('sm_v19', JSON.stringify(settings));
+        applySettings();
+        closeModal('settings-modal');
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('history-list');
+        list.innerHTML = '';
+        chats.forEach(chat => {
+            const div = document.createElement('div');
+            div.className = `history-item ${chat.id === currentChatId ? 'active' : ''}`;
+            div.innerHTML = `<span>${chat.title}</span><span class="del-chat" onclick="deleteChat(${chat.id}, event)">🗑️</span>`;
+            div.onclick = () => { loadChat(chat.id); if(window.innerWidth < 768) toggleSidebar(); };
+            list.appendChild(div);
+        });
+    }
+
+    function createNewChat() {
+        const id = Date.now();
+        chats.unshift({ id, title: "محادثة جديدة", messages: [] });
+        loadChat(id);
+    }
+
+    function loadChat(id) {
+        currentChatId = id;
+        const chat = chats.find(c => c.id === id);
+        document.getElementById('messages').innerHTML = '';
+        chat.messages.forEach(msg => appendToUI(msg.content, msg.role));
+        renderHistory();
+        saveData();
+    }
+
+    function deleteChat(id, e) {
+        e.stopPropagation();
+        chats = chats.filter(c => c.id !== id);
+        if (currentChatId === id) createNewChat(); else renderHistory();
+        saveData();
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('userInput');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+
+        const chat = chats.find(c => c.id === currentChatId);
+        if (chat.messages.length === 0) chat.title = text.substring(0, 20);
+
+        chat.messages.push({ role: 'user', content: text });
+        appendToUI(text, 'user');
+        saveData();
+
+        const system = `اسمك "${settings.aiName}". المخاطب: "${settings.userName}". تعليمات العقل: ${settings.aiBrainUpdate}`;
+
+        try {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    model: "llama-3.3-70b-versatile", 
+                    messages: [{role: "system", content: system}, ...chat.messages] 
+                })
+            });
+            const data = await res.json();
+            const reply = data.choices[0].message.content;
+            chat.messages.push({ role: 'assistant', content: reply });
+            appendToUI(reply, 'ai');
+            saveData();
+        } catch (e) { appendToUI("⚠️ خطأ في الاتصال بالذكاء", 'ai'); }
+    }
+
+    function appendToUI(text, role) {
+        const container = document.getElementById('messages');
+        const div = document.createElement('div');
+        div.className = `message ${role === 'user' ? 'user' : 'ai'}`;
+        div.innerText = text;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function saveData() { localStorage.setItem('sm_chats_v19', JSON.stringify(chats)); renderHistory(); }
+
+    // التحميل المبدئي
+    document.getElementById('userName').value = settings.userName;
+    document.getElementById('aiName').value = settings.aiName;
+    document.getElementById('colorBg').value = settings.colorBg;
+    document.getElementById('colorUserMsg').value = settings.colorUserMsg;
+    document.getElementById('aiBrainUpdate').value = settings.aiBrainUpdate;
+    applySettings();
+    if (chats.length === 0) createNewChat(); else loadChat(chats[0].id);
+</script>
+</body>
+</html>
